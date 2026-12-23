@@ -155,9 +155,12 @@ Hành vi:
   tài liệu local mà không đụng code upstream.
 - **File rác `__main__?`** (81 byte) đã xoá; nếu thấy lại, kiểm tra vì không thuộc repo.
 - **`jarvis auth generate-key` trong docs là sai**: lệnh thật là `jarvis auth create-key`.
-- **Git identity**: repo không có `user.name/user.email` cấu hình riêng; commit cần đặt
-  `git -c user.name=... -c user.email=...` (hoặc `git config`).
-- **Không có `gh` CLI / token GitHub trên host** → tạo PR bằng web/API sau khi push.
+- **Git identity**: repo không có `user.name/user.email` cấu hình riêng; đã đặt cục bộ
+  `caothu159 <caothu159@users.noreply.github.com>`.
+- **`gh` CLI đã cài và đăng nhập sẵn** (`/usr/bin/gh`, `~/.config/gh/hosts.yml`, tài khoản
+  `caothu159`, quyền ADMIN trên `diepxuan/OpenJarvis`). Tạo PR bằng
+  `gh pr create --repo diepxuan/OpenJarvis --base main --head <branch>`. Không in token ra output.
+  PR #1: https://github.com/diepxuan/OpenJarvis/pull/1 (branch `feat/webui-desktop-bridge`).
 
 ---
 
