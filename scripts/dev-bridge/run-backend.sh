@@ -22,19 +22,32 @@ PY="${REPO_ROOT}/.venv/bin/python"
 if [ ! -x "$PY" ]; then
   PY="$(command -v python3 || command -v python)"
 fi
+INFER_PY="${REPO_ROOT}/scripts/dev-bridge/inference.py"
 
 # inference.py apply-host cần tomlkit: ưu tiên python của .venv (đã có).
-"$PY" "${REPO_ROOT}/scripts/dev-bridge/inference.py" apply-host
+# Exit khác 0 ở đây là lỗi có chủ đích (config.toml hỏng) -> dừng hẳn.
+"$PY" "$INFER_PY" apply-host
+
+# Lấy output rồi mới eval: nếu lệnh con chết giữa chừng, `eval "$(...)"` vẫn
+# trả 0 và nuốt mất lỗi. Tách hai bước để lỗi thật làm dừng script.
+load_exports() {
+  local out
+  out="$("$PY" "$INFER_PY" "$1")" || {
+    echo "[dev.sh] inference.py $1 thất bại — dừng khởi động backend." >&2
+    exit 1
+  }
+  # Chỉ eval các dòng `export ...` do script của mình sinh.
+  if [ -n "$out" ]; then
+    eval "$out"
+  fi
+}
 
 # Nạp cloud-keys.env vào env của tiến trình con (giống app desktop truyền key
 # vào env khi khởi động backend). Không có file -> không in gì.
-# in ra `export KEY='value'`
-# shellcheck disable=SC2046
-eval "$("$PY" "${REPO_ROOT}/scripts/dev-bridge/inference.py" env-keys)"
+load_exports env-keys
 
 # in ra `export OPENJARVIS_SERVE_ARGS=...` (rỗng nếu không có lựa chọn nào)
-# shellcheck disable=SC2046
-eval "$("$PY" "${REPO_ROOT}/scripts/dev-bridge/inference.py" env)"
+load_exports env
 
 args=()
 if [ -n "${OPENJARVIS_SERVE_ARGS:-}" ]; then

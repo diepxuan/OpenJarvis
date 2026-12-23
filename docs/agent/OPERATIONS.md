@@ -88,7 +88,15 @@ Hành vi:
   `run_jarvis_command` và lệnh lạ. Không có shell/file tự do.
 - Bảo mật: cùng mức với WebUI (Cloudflare Access). Ai vào được WebUI thì đổi được inference
   source và lưu/xoá cloud key.
-- Test: `node --test scripts/dev-bridge/bridge.test.mjs` (16 test, không chạm state thật).
+- Test: `node --test scripts/dev-bridge/bridge.test.mjs` (26 test, không chạm state thật;
+  có test chạy trực tiếp `inference.py` bằng python của `.venv`).
+- Bridge gửi `Authorization: Bearer` khi API loopback bật `OPENJARVIS_API_KEY` (đọc từ env
+  hoặc `[server.auth]` trong `config.toml`); 401/5xx thành lỗi, không báo "Connected" giả.
+- `save_cloud_key` chỉ POST key tới tiến trình loopback chứng minh được chủ sở hữu
+  (`server.json` + `/proc/<pid>/cmdline` có `jarvis`); nếu không chắc thì chỉ ghi file.
+- `get_setup_status`: API sống + `/health` 503 → `phase:'error'` (`Engine unhealthy`), API chưa
+  lên → `phase:'starting'`. Bấm "Change inference source" (reset) → `requires_source:true`
+  để chooser hiện lại; chọn nguồn xong trở về `requires_source:false`.
 
 ## 4. Sự cố thường gặp
 

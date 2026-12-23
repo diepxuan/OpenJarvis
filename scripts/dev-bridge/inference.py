@@ -10,6 +10,10 @@ Cách dùng:
 Nguyên tắc:
   - Không có inference.json -> không in gì, không sửa config.toml
     (hành vi server giữ nguyên như trước).
+  - File state hỏng (JSON/TOML/UTF-8) -> cảnh báo ra stderr; riêng config.toml
+    hỏng thì dừng hẳn vì server sẽ không đọc được cấu hình.
+  - Lệnh nào cũng in đúng 1 dòng trạng thái ra stderr nếu có lỗi; mã thoát 0
+    cho "bỏ qua" (file thiếu/hỏng) — trừ khi gọi thẳng vào lỗi lập trình.
   - Chỉ dùng cho dev.sh / bridge; không sửa code upstream.
 """
 
@@ -28,6 +32,10 @@ ALLOWED_KINDS = {"ollama", "custom"}
 KEY_NAME_RE = re.compile(r"^[A-Z0-9_]+_API_KEY$")
 
 
+def _warn(message: str) -> None:
+    print(f"[inference] {message}", file=sys.stderr)
+
+
 def config_dir() -> Path:
     """Giống openjarvis.core.paths: OPENJARVIS_HOME > XDG_DATA_HOME > ~/.openjarvis."""
     home = os.environ.get("OPENJARVIS_HOME")
@@ -39,22 +47,34 @@ def config_dir() -> Path:
     return Path.home() / ".openjarvis"
 
 
+def config_path() -> Path:
+    """Giống openjarvis.core.config.load_config(): OPENJARVIS_CONFIG thắng."""
+    override = os.environ.get("OPENJARVIS_CONFIG")
+    if override:
+        return Path(override).expanduser()
+    return config_dir() / "config.toml"
+
+
 def read_inference() -> dict | None:
     path = config_dir() / "inference.json"
-    if not path.exists():
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError) as exc:
+        # File tồn tại nhưng không đọc được (quyền/byte lạ) — cảnh báo, chạy
+        # mặc định; không làm chết bước khởi động backend.
+        _warn(f"Bỏ qua inference.json không đọc được ({path}): {exc}")
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"[inference] Bỏ qua inference.json không đọc được: {exc}", file=sys.stderr)
+        data = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        _warn(f"Bỏ qua inference.json không hợp lệ ({path}): {exc}")
         return None
     if not isinstance(data, dict):
         return None
     if data.get("kind") not in ALLOWED_KINDS:
-        print(
-            f"[inference] kind không hợp lệ: {data.get('kind')!r} — bỏ qua.",
-            file=sys.stderr,
-        )
+        _warn(f"kind không hợp lệ: {data.get('kind')!r} — bỏ qua.")
         return None
     # Chỉ áp dụng lựa chọn đã xác nhận; bản đang chờ (confirmed=false) chưa
     # phải lựa chọn cuối cùng nên không đổi hành vi khởi động.
@@ -78,17 +98,11 @@ def serve_args(cfg: dict) -> list[str]:
         return args
     engine = _clean(cfg.get("engine")) or DEFAULT_CUSTOM_ENGINE
     if engine not in ALLOWED_ENGINES:
-        print(
-            f"[inference] engine không hợp lệ: {engine!r} — bỏ qua custom, dùng mặc định.",
-            file=sys.stderr,
-        )
+        _warn(f"engine không hợp lệ: {engine!r} — bỏ qua custom, dùng mặc định.")
         return []
     model = _clean(cfg.get("model"))
     if not model:
-        print(
-            "[inference] custom thiếu model — bỏ qua, dùng mặc định.",
-            file=sys.stderr,
-        )
+        _warn("custom thiếu model — bỏ qua, dùng mặc định.")
         return []
     return ["--engine", engine, "--model", model]
 
@@ -114,12 +128,12 @@ def read_cloud_keys() -> dict[str, str]:
     validate_cloud_key_name của desktop. Key rỗng bị bỏ qua.
     """
     path = config_dir() / "cloud-keys.env"
-    if not path.exists():
-        return {}
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        print(f"[inference] Bỏ qua cloud-keys.env không đọc được: {exc}", file=sys.stderr)
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeDecodeError) as exc:
+        _warn(f"Bỏ qua cloud-keys.env không đọc được ({path}): {exc}")
         return {}
     keys: dict[str, str] = {}
     for raw in text.splitlines():
@@ -154,6 +168,13 @@ def emit_env_keys(cfg: dict | None) -> None:
         print(f"export {name}={shlex.quote(value)}")
 
 
+def _host_ok(host: str) -> bool:
+    """Chỉ nhận http/https; so khớp không phân biệt hoa/thường (giống URL của
+    trình duyệt: `HTTP://host` là hợp lệ)."""
+    lower = host.lower()
+    return lower.startswith(("http://", "https://"))
+
+
 def apply_host(cfg: dict | None) -> None:
     """Bản desktop ghi `[engine.<key>] host` vào config.toml khi chọn custom.
 
@@ -167,16 +188,13 @@ def apply_host(cfg: dict | None) -> None:
     host = _clean(cfg.get("host"))
     if engine not in ALLOWED_ENGINES or not host:
         return
-    if not host.startswith(("http://", "https://")):
-        print(
-            f"[inference] host không hợp lệ: {host!r} — bỏ qua custom.",
-            file=sys.stderr,
-        )
+    if not _host_ok(host):
+        _warn(f"host không hợp lệ: {host!r} — bỏ qua custom.")
         return
 
     import tomlkit
 
-    path = config_dir() / "config.toml"
+    path = config_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         try:
@@ -189,14 +207,35 @@ def apply_host(cfg: dict | None) -> None:
     else:
         doc = tomlkit.document()
 
-    if "engine" not in doc:
-        doc.add("engine", tomlkit.table())
-    engine_doc = doc["engine"]
-    if engine not in engine_doc or not isinstance(engine_doc[engine], dict):
-        engine_doc.add(engine, tomlkit.table())
+    # Chấp nhận [engine] là table (thường) hoặc chưa có. Các dạng khác
+    # (engine = "ollama", inline table) không thể thêm bảng con — báo rõ thay
+    # vì để tomlkit ném traceback giữa chừng.
+    from tomlkit.items import InlineTable, Table
+
+    def _is_regular_table(value: object) -> bool:
+        return isinstance(value, Table) and not isinstance(value, InlineTable)
+
+    engine_section = doc.get("engine")
+    if engine_section is None:
+        engine_section = tomlkit.table()
+        doc["engine"] = engine_section
+    elif not _is_regular_table(engine_section):
+        raise SystemExit(
+            "[inference] `[engine]` trong config.toml không phải table; "
+            "sửa file trước khi khởi động."
+        )
+
+    existing = engine_section.get(engine)
+    if existing is None:
+        engine_section[engine] = tomlkit.table()
+    elif not _is_regular_table(existing):
+        raise SystemExit(
+            f"[inference] `[engine.{engine}]` trong config.toml không phải table; "
+            "sửa file trước khi khởi động."
+        )
     # Giống set_engine_host_in_config của desktop: chỉ ghi host, không đổi
     # engine.default (engine được ép bằng --engine khi khởi động).
-    engine_doc[engine]["host"] = host
+    engine_section[engine]["host"] = host
 
     tmp = path.with_name(f"{path.name}.tmp-{os.getpid()}")
     tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")

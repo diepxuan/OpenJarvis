@@ -196,12 +196,17 @@ cmd_serve() {
   # không đặt (không muốn quickstart gọi ollama pull model của endpoint ngoài).
   local infer_py="${REPO_DIR}/scripts/dev-bridge/inference.py"
   if [ -f "$infer_py" ]; then
-    local py_env
+    local py_bin py_env
     if [ -x "${REPO_DIR}/.venv/bin/python" ]; then
-      py_env="$("${REPO_DIR}/.venv/bin/python" "$infer_py" env 2>/dev/null || true)"
+      py_bin="${REPO_DIR}/.venv/bin/python"
     else
-      py_env="$(python3 "$infer_py" env 2>/dev/null || true)"
+      py_bin="$(command -v python3 || command -v python)"
     fi
+    # Tách bước lấy output rồi mới eval để lỗi thật không bị `eval` nuốt.
+    py_env="$("$py_bin" "$infer_py" env)" || {
+      echo "[dev.sh] inference.py env thất bại — dừng khởi động." >&2
+      exit 1
+    }
     if [ -n "$py_env" ]; then
       eval "$py_env"
     fi
