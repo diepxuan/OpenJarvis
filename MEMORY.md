@@ -5,7 +5,8 @@ Ghi lại quyết định, bài học, trạng thái thật. Đọc trước m�
 
 Cập nhật lần cuối: 2026-12-22 — Desktop Bridge (Inference source trên WebUI) hoàn tất;
 Cloudflare Access đã bật; chuyển sang fork `diepxuan/OpenJarvis`; tài liệu agent được commit
-lên branch `feat/webui-desktop-bridge` (PR #1 đã merge vào `main` fork, commit `8a4bd15d`).
+lên branch `feat/webui-desktop-bridge` (PR #1 đã merge `8a4bd15d`); review và sửa lỗi ở PR #2
+(đã merge `663d79e3`).
 
 ---
 
@@ -16,7 +17,7 @@ lên branch `feat/webui-desktop-bridge` (PR #1 đã merge vào `main` fork, comm
   Nhờ vậy `git pull` upstream không conflict.
 - **`.dev/`, `logs/`, `memory/` ignore ở `.git/info/exclude`** — không sửa `.gitignore` upstream;
   các file này không bao giờ commit. Tài liệu agent, `dev.sh`, `scripts/dev-bridge/` được
-  commit trên branch fork của Sếp (PR #1 đã merge vào `main` fork).
+  commit trên branch fork của Sếp (PR #1 `8a4bd15d`, PR #2 `663d79e3` đã merge).
 - **API chỉ loopback `127.0.0.1:8000`**; WebUI Vite nghe LAN `0.0.0.0:5173`; tunnel trỏ 5173.
 - **Không dùng Docker** (không có Docker, đĩa ~2 GB trống, RAM 4 GB không swap).
 - **Engine/provider giữ mặc định hiện tại** trừ khi Sếp đổi trong WebUI (lưu `inference.json`).
@@ -174,7 +175,8 @@ Hành vi:
 - **`gh` CLI đã cài và đăng nhập sẵn** (`/usr/bin/gh`, `~/.config/gh/hosts.yml`, tài khoản
   `caothu159`, quyền ADMIN trên `diepxuan/OpenJarvis`). Tạo PR bằng
   `gh pr create --repo diepxuan/OpenJarvis --base main --head <branch>`. Không in token ra output.
-  PR #1: https://github.com/diepxuan/OpenJarvis/pull/1 (đã merge `8a4bd15d`; branch đã xoá,
+  PR #1: https://github.com/diepxuan/OpenJarvis/pull/1 (đã merge `8a4bd15d`),
+  PR #2: https://github.com/diepxuan/OpenJarvis/pull/2 (đã merge `663d79e3`; branch đã xoá,
   local `main` theo `origin/main`).
 
 ---
