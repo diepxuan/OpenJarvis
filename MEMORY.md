@@ -172,6 +172,20 @@ Hành vi:
 - **`OPENJARVIS_MODEL` phải export trong `dev.sh serve`** (trước khi quickstart chạy), vì
   quickstart pull model ở bước 6 trước khi start backend; `run-backend.sh` export chỉ có tác
   dụng cho `jarvis serve`.
+- **Inference source hiện tại (Sếp đặt 2026-12-23)**: custom `lmstudio` →
+  `http://9router.diepxuan.corp:3000`, model `jarvis` (combo 9router tên `jarvis`, trỏ combo
+  `default`), key `LMSTUDIO_API_KEY` trong `/root/.openjarvis/cloud-keys.env`, host ghi vào
+  `config.toml`. `./dev.sh restart` mới áp dụng.
+- **Health check engine OpenAI-compat của upstream timeout cứng 2s**: 9router `/v1/models`
+  p50 ~1.9s (9/20 lần >2s) → engine bị coi là chết lúc khởi động và `/health` chặn event loop
+  ~2s mỗi request. Bản vá ở `scripts/dev-bridge/pypatch/` (nạp qua `sitecustomize` +
+  `PYTHONPATH` khi `run-backend.sh` chạy `jarvis serve`), timeout 10s + cache 5s + refresh nền.
+  `/health` sau vá: ~0.002s (10 request đồng thời ~0.06s; trước: 2.4s/18.6s).
+  Đánh đổi: khi gateway chết, phát hiện trễ tối đa ~TTL+timeout (~15s); `health()` có
+  lock chống race, lỗi Thread.start không raise và nhả cờ running, inf/nan fallback 10s.
+- **`wait_ready` của `dev.sh` không dùng `systemctl is-active`**: trả false trong lúc
+  `activating/auto-restart` → báo sai "Service đã dừng"; dùng `systemctl show -p ActiveState`
+  và chấp nhận `active|activating`.
 - **`gh` CLI đã cài và đăng nhập sẵn** (`/usr/bin/gh`, `~/.config/gh/hosts.yml`, tài khoản
   `caothu159`, quyền ADMIN trên `diepxuan/OpenJarvis`). Tạo PR bằng
   `gh pr create --repo diepxuan/OpenJarvis --base main --head <branch>`. Không in token ra output.

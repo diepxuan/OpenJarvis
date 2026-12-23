@@ -58,4 +58,15 @@ if [ "${#args[@]}" -gt 0 ]; then
   echo "[dev.sh] Backend theo inference.json: ${args[*]}" >&2
 fi
 
+# Vá health check của engine OpenAI-compatible (upstream timeout cứng 2s) qua
+# sitecustomize, để gateway chậm (9router p50 ~1.9s) không làm engine bị coi là
+# chết lúc khởi động / không chặn event loop mỗi lần /health.
+PYPATCH_DIR="${REPO_ROOT}/scripts/dev-bridge/pypatch"
+if [ -f "${PYPATCH_DIR}/sitecustomize.py" ]; then
+  export OPENJARVIS_ENGINE_HEALTH_PATCH=1
+  export OPENJARVIS_ENGINE_HEALTH_TIMEOUT="${OPENJARVIS_ENGINE_HEALTH_TIMEOUT:-10}"
+  export OPENJARVIS_ENGINE_HEALTH_TTL="${OPENJARVIS_ENGINE_HEALTH_TTL:-5}"
+  export PYTHONPATH="${PYPATCH_DIR}${PYTHONPATH:+:${PYTHONPATH}}"
+fi
+
 exec uv run jarvis serve --port 8000 ${args[@]+"${args[@]}"}
