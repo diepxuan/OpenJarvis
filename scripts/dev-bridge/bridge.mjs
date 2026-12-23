@@ -198,9 +198,10 @@ function validateKeyName(name) {
 }
 
 function validateKeyValue(value) {
+  // Rust chỉ trim rồi lưu; cloud-keys.env đọc bằng split('=', 1) nên dấu '='
+  // trong key vẫn hợp lệ. Chặn xuống dòng để không phá định dạng dòng.
   if (/[\r\n]/.test(value)) throw new Error('API key must not contain line breaks.');
   if (value !== value.trim()) throw new Error('API key must not start or end with whitespace.');
-  if (value.includes('=')) throw new Error('API key must not contain "=".');
   return value;
 }
 

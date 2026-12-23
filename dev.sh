@@ -15,8 +15,9 @@
 #   - scripts/quickstart.sh KHÔNG bị sửa. Mỗi lần chạy, dev.sh copy nó sang
 #     .dev/quickstart.sh rồi inject các thay đổi cần thiết. Nhờ vậy `git pull`
 #     upstream không bao giờ conflict với quickstart.sh.
-#   - Các file do dev.sh sinh (.dev/) và tài liệu agent được ignore ở
-#     .git/info/exclude, không sửa .gitignore của upstream.
+#   - File sinh tự động (.dev/, logs/, memory/) được ignore ở
+#     .git/info/exclude, không sửa .gitignore của upstream. Tài liệu agent và
+#     dev.sh được commit trên branch fork của Sếp.
 #   - WebUI (Vite) lắng nghe LAN qua OPENJARVIS_WEB_HOST (mặc định 0.0.0.0:5173)
 #     và chấp nhận Host của Cloudflare tunnel + hostname LAN.
 #   - API vẫn chỉ bind 127.0.0.1:8000. Vite proxy /v1, /api, /health vào API,
@@ -188,6 +189,23 @@ cmd_serve() {
   export OPENJARVIS_WEB_HOST="$WEB_HOST"
   export OPENJARVIS_WEB_PORT="$WEB_PORT"
   export __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS="$ALLOWED_HOSTS"
+
+  # Áp dụng mô hình đã chọn trong WebUI ngay từ bước pull của quickstart
+  # (quickstart đọc OPENJARVIS_MODEL ở dòng 256, trước khi start backend).
+  # inference.py env chỉ in OPENJARVIS_MODEL cho kind=ollama có model; custom
+  # không đặt (không muốn quickstart gọi ollama pull model của endpoint ngoài).
+  local infer_py="${REPO_DIR}/scripts/dev-bridge/inference.py"
+  if [ -f "$infer_py" ]; then
+    local py_env
+    if [ -x "${REPO_DIR}/.venv/bin/python" ]; then
+      py_env="$("${REPO_DIR}/.venv/bin/python" "$infer_py" env 2>/dev/null || true)"
+    else
+      py_env="$(python3 "$infer_py" env 2>/dev/null || true)"
+    fi
+    if [ -n "$py_env" ]; then
+      eval "$py_env"
+    fi
+  fi
 
   exec /usr/bin/bash "$INJECTED"
 }

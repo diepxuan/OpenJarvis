@@ -4,6 +4,7 @@ và chuyển thành các tham số dòng lệnh cho `jarvis serve`.
 
 Cách dùng:
   python inference.py env         # in các dòng `export ...` cho shell
+  python inference.py env-keys    # in `export` cho các key trong cloud-keys.env
   python inference.py apply-host  # chỉ khi kind=custom: ghi host vào config.toml
 
 Nguyên tắc:
@@ -16,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -23,6 +25,7 @@ from pathlib import Path
 ALLOWED_ENGINES = {"lmstudio", "vllm", "sglang", "llamacpp", "mlx"}
 DEFAULT_CUSTOM_ENGINE = "lmstudio"
 ALLOWED_KINDS = {"ollama", "custom"}
+KEY_NAME_RE = re.compile(r"^[A-Z0-9_]+_API_KEY$")
 
 
 def config_dir() -> Path:
@@ -104,12 +107,59 @@ def emit_env(cfg: dict | None) -> None:
             print(f"export OPENJARVIS_MODEL={shlex.quote(model)}")
 
 
+def read_cloud_keys() -> dict[str, str]:
+    """Đọc `cloud-keys.env` (cùng định dạng cloud_router._load_keys đọc).
+
+    Chỉ nhận key có tên hợp lệ (`*_API_KEY`, chữ in HOA/số/underscore) — giống
+    validate_cloud_key_name của desktop. Key rỗng bị bỏ qua.
+    """
+    path = config_dir() / "cloud-keys.env"
+    if not path.exists():
+        return {}
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"[inference] Bỏ qua cloud-keys.env không đọc được: {exc}", file=sys.stderr)
+        return {}
+    keys: dict[str, str] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if len(value) >= 2 and (
+            (value.startswith('"') and value.endswith('"'))
+            or (value.startswith("'") and value.endswith("'"))
+        ):
+            value = value[1:-1]
+        if not KEY_NAME_RE.match(name) or not value:
+            continue
+        keys[name] = value
+    return keys
+
+
+def emit_env_keys(cfg: dict | None) -> None:
+    """Nạp `cloud-keys.env` vào môi trường tiến trình `jarvis serve`.
+
+    App desktop truyền toàn bộ cloud key (và `<ENGINE>_API_KEY` của custom
+    endpoint) vào env của tiến trình con (`cloud_keys_for_inference`). Server
+    Python chỉ tự nạp `credentials.toml` (`inject_credentials`); `cloud-keys.env`
+    chỉ được đọc lúc chat cloud, nên nếu không nạp ở đây thì key đã lưu sẽ mất
+    sau lần restart. Chỉ xuất khi tên key hợp lệ; giá trị đi qua shlex.quote.
+    """
+    del cfg  # key không phụ thuộc lựa chọn nguồn
+    for name, value in read_cloud_keys().items():
+        print(f"export {name}={shlex.quote(value)}")
+
+
 def apply_host(cfg: dict | None) -> None:
     """Bản desktop ghi `[engine.<key>] host` vào config.toml khi chọn custom.
 
     `jarvis serve` không có cờ dòng lệnh cho host nên phải qua config.toml.
-    Chỉ sửa đúng hai nhánh engine.default + engine.<key>.host, giữ nguyên phần
-    còn lại (tomlkit) và ghi atomic, quyền 0600.
+    Chỉ ghi nhánh `engine.<key>.host`, giữ nguyên phần còn lại (tomlkit) và
+    ghi atomic, quyền 0600.
     """
     if cfg is None or cfg.get("kind") != "custom":
         return
@@ -117,13 +167,25 @@ def apply_host(cfg: dict | None) -> None:
     host = _clean(cfg.get("host"))
     if engine not in ALLOWED_ENGINES or not host:
         return
+    if not host.startswith(("http://", "https://")):
+        print(
+            f"[inference] host không hợp lệ: {host!r} — bỏ qua custom.",
+            file=sys.stderr,
+        )
+        return
 
     import tomlkit
 
     path = config_dir() / "config.toml"
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
-        doc = tomlkit.parse(path.read_text(encoding="utf-8"))
+        try:
+            doc = tomlkit.parse(path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            raise SystemExit(
+                f"[inference] config.toml không đọc được ({exc}); "
+                "sửa hoặc xoá file trước khi khởi động."
+            )
     else:
         doc = tomlkit.document()
 
@@ -143,12 +205,14 @@ def apply_host(cfg: dict | None) -> None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) != 2 or argv[1] not in {"env", "apply-host"}:
+    if len(argv) != 2 or argv[1] not in {"env", "env-keys", "apply-host"}:
         print(__doc__, file=sys.stderr)
         return 2
     cfg = read_inference()
     if argv[1] == "env":
         emit_env(cfg)
+    elif argv[1] == "env-keys":
+        emit_env_keys(cfg)
     else:
         apply_host(cfg)
     return 0

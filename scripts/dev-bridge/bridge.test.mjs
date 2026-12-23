@@ -245,7 +245,7 @@ test('cloud key: lưu, đọc status, xoá; reload gọi đúng API nội bộ',
   }
 });
 
-test('cloud key: từ chối tên không phải *_API_KEY, key có xuống dòng/dấu =', async () => {
+test('cloud key: từ chối tên không phải *_API_KEY, key có xuống dòng; cho phép dấu =', async () => {
   const home = await tempHome();
   await assert.rejects(
     () => handleInvoke('save_cloud_key', { keyName: 'OPENAI_API_KEY\nX=1', keyValue: 'k' }, { home }),
@@ -256,9 +256,13 @@ test('cloud key: từ chối tên không phải *_API_KEY, key có xuống dòng
     /Invalid API key name/,
   );
   await assert.rejects(
-    () => handleInvoke('save_cloud_key', { keyName: 'OPENAI_API_KEY', keyValue: 'a=b' }, { home }),
-    /must not contain "="/,
+    () => handleInvoke('save_cloud_key', { keyName: 'OPENAI_API_KEY', keyValue: 'a\nb' }, { home }),
+    /must not contain line breaks/,
   );
+  // Dấu '=' hợp lệ (khớp hành vi desktop): cloud-keys.env đọc bằng split('=', 1).
+  await handleInvoke('save_cloud_key', { keyName: 'OPENAI_API_KEY', keyValue: 'abc=def' }, { home });
+  const status = await handleInvoke('get_cloud_key_status', {}, { home });
+  assert.equal(status.find((r) => r.key === 'OPENAI_API_KEY').set, true);
 });
 
 test('cloud key: khi custom thêm <ENGINE>_API_KEY vào danh sách status', async () => {

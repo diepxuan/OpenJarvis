@@ -26,6 +26,12 @@ fi
 # inference.py apply-host cần tomlkit: ưu tiên python của .venv (đã có).
 "$PY" "${REPO_ROOT}/scripts/dev-bridge/inference.py" apply-host
 
+# Nạp cloud-keys.env vào env của tiến trình con (giống app desktop truyền key
+# vào env khi khởi động backend). Không có file -> không in gì.
+# in ra `export KEY='value'`
+# shellcheck disable=SC2046
+eval "$("$PY" "${REPO_ROOT}/scripts/dev-bridge/inference.py" env-keys)"
+
 # in ra `export OPENJARVIS_SERVE_ARGS=...` (rỗng nếu không có lựa chọn nào)
 # shellcheck disable=SC2046
 eval "$("$PY" "${REPO_ROOT}/scripts/dev-bridge/inference.py" env)"
