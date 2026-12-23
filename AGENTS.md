@@ -49,9 +49,10 @@ Agent con (đệ) cũng phải tuân quy định này.
    của fork; upstream không bao giờ bị sửa trực tiếp.
 2. **Không sửa `scripts/quickstart.sh`.** Muốn thay đổi hành vi thì inject trong `dev.sh`
    (xem §2), vì Sếp cần `git pull` code mới nhất không conflict.
-3. Tài liệu agent (`AGENTS.md`, `SOUL.md`, ...) và file sinh bởi `dev.sh` (`.dev/`, `logs/`)
-   nằm trong `.git/info/exclude` — không sửa `.gitignore`. Tài liệu agent được commit lên
-   branch riêng của fork khi Sếp yêu cầu (xem §6).
+3. File sinh bởi `dev.sh` / runtime (`.dev/`, `logs/`, `memory/`) nằm trong
+   `.git/info/exclude` — không sửa `.gitignore`, không commit. Tài liệu agent (`AGENTS.md`,
+   `SOUL.md`, ...), `dev.sh` và `scripts/dev-bridge/` được commit lên branch fork của Sếp
+   (xem §6). `CLAUDE.md` bị `.gitignore` upstream ignore nên phải `git add -f`.
 4. Không sửa upstream tùy tiện khi chưa nêu rõ lý do và chưa được Sếp đồng ý. Ưu tiên
    thay đổi ở lớp vận hành (`dev.sh`, unit, tài liệu agent) trước.
 5. Ngôn ngữ / UI: giữ nguyên những gì upstream có; không tự đổi chuỗi hiển thị trừ khi được giao.
@@ -128,8 +129,8 @@ Quy tắc:
 | Ưu tiên | Vị trí | Ghi chú |
 |---|---|---|
 | Chính | `dev.sh`, `scripts/dev-bridge/` | vận hành service, inject, Desktop Bridge |
-| Tài liệu | `AGENTS.md`, `CLAUDE.md`, `SOUL.md`, `IDENTITY.md`, `TOOLS.md`, `USER.md`, `MEMORY.md`, `HEARTBEAT.md`, `docs/agent/` | ignore ở `.git/info/exclude`; commit khi Sếp yêu cầu |
-| Sinh tự động | `.dev/`, `logs/` | ignore ở `.git/info/exclude` |
+| Tài liệu | `AGENTS.md`, `CLAUDE.md`, `SOUL.md`, `IDENTITY.md`, `TOOLS.md`, `USER.md`, `MEMORY.md`, `HEARTBEAT.md`, `docs/agent/` | commit lên branch fork; `CLAUDE.md` cần `git add -f` |
+| Sinh tự động | `.dev/`, `logs/`, `memory/` | ignore ở `.git/info/exclude` |
 | Upstream | `src/`, `frontend/`, `scripts/`, `rust/`, `docs/` (trừ `docs/agent/`) | **không sửa** khi chưa được giao |
 
 **Cấm:** sửa `scripts/quickstart.sh`; đưa bí mật vào bất kỳ file nào; commit `.dev/` hoặc `logs/`.
@@ -142,8 +143,8 @@ Quy tắc:
 - `upstream`: `git@github.com:open-jarvis/OpenJarvis.git` — repo gốc, chỉ fetch.
 - Không push/commit thẳng `main` của fork; làm trên branch (`feat/`, `fix/`, `docs/`), commit
   tiếng Việt (`feat:`, `fix:`, `docs:`, `chore:`), PR lên `diepxuan/OpenJarvis` `main`.
-- Tài liệu agent nằm ở `.git/info/exclude` nên `git add` phải dùng `-f`; `.dev/`, `logs/`
-  vẫn không commit.
+- `CLAUDE.md` bị `.gitignore` upstream ignore nên `git add` phải dùng `-f`; `.dev/`, `logs/`,
+  `memory/` không bao giờ commit.
 - `git pull --ff-only upstream main` rồi rebase/merge vào branch để cập nhật code upstream.
 - PR mô tả bằng tiếng Việt, nêu rõ đã verify gì.
 

@@ -34,7 +34,7 @@ File này ghi chú các chi tiết riêng của môi trường `OpenJarvis`.
 
 **Ghi local (chạy luôn):**
 
-- Sửa `dev.sh`, tài liệu agent (`*.md` ignore ở `.git/info/exclude`)
+- Sửa `dev.sh`, `scripts/dev-bridge/`, tài liệu agent (`*.md`)
 - `./dev.sh render` — sinh `.dev/quickstart.sh`
 - `git pull --ff-only upstream main` để cập nhật upstream (rồi rebase/merge vào branch)
 

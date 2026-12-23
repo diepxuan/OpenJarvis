@@ -14,9 +14,9 @@ lên branch `feat/webui-desktop-bridge`.
 - **Luôn tiếng Việt.** Chat, báo cáo, commit message, tài liệu, comment — không cần Sếp nhắc lại.
 - **Không sửa `scripts/quickstart.sh`.** `dev.sh serve` copy rồi inject sang `.dev/quickstart.sh`.
   Nhờ vậy `git pull` upstream không conflict.
-- **Tài liệu agent + `.dev/` + `logs/` ignore ở `.git/info/exclude`** — không sửa `.gitignore`
-  upstream. Tài liệu agent commit lên branch fork khi Sếp yêu cầu (`git add -f`); `.dev/`,
-  `logs/` không bao giờ commit.
+- **`.dev/`, `logs/`, `memory/` ignore ở `.git/info/exclude`** — không sửa `.gitignore` upstream;
+  các file này không bao giờ commit. Tài liệu agent, `dev.sh`, `scripts/dev-bridge/` được
+  commit trên branch fork của Sếp (branch `feat/webui-desktop-bridge`, PR #1).
 - **API chỉ loopback `127.0.0.1:8000`**; WebUI Vite nghe LAN `0.0.0.0:5173`; tunnel trỏ 5173.
 - **Không dùng Docker** (không có Docker, đĩa ~2 GB trống, RAM 4 GB không swap).
 - **Engine/provider giữ mặc định hiện tại** trừ khi Sếp đổi trong WebUI (lưu `inference.json`).
@@ -109,8 +109,8 @@ Giải pháp: `dev.sh` gắn bridge vào Vite (không sửa `frontend/`):
 | `scripts/dev-bridge/vite.mjs` | Plugin Vite: chèn shim, mở `POST /__desktop/invoke` + `GET /__desktop/shim.js` |
 | `scripts/dev-bridge/vite.config.mjs` | Bọc `frontend/vite.config.ts` (import trực tiếp, không chép) + thêm plugin |
 | `scripts/dev-bridge/bridge.mjs` | Danh sách lệnh cố định; gọi API loopback; đọc/ghi file trạng thái |
-| `scripts/dev-bridge/inference.py` | Đọc `inference.json` → `OPENJARVIS_SERVE_ARGS`; ghi host vào `config.toml` |
-| `scripts/dev-bridge/run-backend.sh` | `jarvis serve` + args từ `inference.json` |
+| `scripts/dev-bridge/inference.py` | Đọc `inference.json` → `OPENJARVIS_SERVE_ARGS`; `env-keys` nạp `cloud-keys.env`; ghi host vào `config.toml` |
+| `scripts/dev-bridge/run-backend.sh` | Nạp cloud key vào env, chạy `jarvis serve` + args từ `inference.json` |
 | `scripts/dev-bridge/bridge.test.mjs` | 16 test (node --test), thư mục tạm + API giả |
 
 Hành vi:
@@ -157,6 +157,15 @@ Hành vi:
 - **`jarvis auth generate-key` trong docs là sai**: lệnh thật là `jarvis auth create-key`.
 - **Git identity**: repo không có `user.name/user.email` cấu hình riêng; đã đặt cục bộ
   `caothu159 <caothu159@users.noreply.github.com>`.
+- **`CLAUDE.md` bị upstream `.gitignore` dòng 91 ignore** — khi thêm vào commit phải
+  `git add -f CLAUDE.md`.
+- **Key đã lưu trong `cloud-keys.env` phải được nạp vào env của `jarvis serve`**
+  (`inference.py env-keys` trong `run-backend.sh`), vì server chỉ tự nạp `credentials.toml`
+  (`inject_credentials`); `cloud-keys.env` chỉ đọc lúc chat cloud. App desktop cũng truyền key
+  vào env của tiến trình con (`cloud_keys_for_inference`). Không nạp thì key mất sau restart.
+- **`OPENJARVIS_MODEL` phải export trong `dev.sh serve`** (trước khi quickstart chạy), vì
+  quickstart pull model ở bước 6 trước khi start backend; `run-backend.sh` export chỉ có tác
+  dụng cho `jarvis serve`.
 - **`gh` CLI đã cài và đăng nhập sẵn** (`/usr/bin/gh`, `~/.config/gh/hosts.yml`, tài khoản
   `caothu159`, quyền ADMIN trên `diepxuan/OpenJarvis`). Tạo PR bằng
   `gh pr create --repo diepxuan/OpenJarvis --base main --head <branch>`. Không in token ra output.

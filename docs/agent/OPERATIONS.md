@@ -80,6 +80,9 @@ Hành vi:
   `<ENGINE>_API_KEY` vào `/root/.openjarvis/cloud-keys.env` (0600).
 - **Phải `./dev.sh restart`** sau khi đổi nguồn mới áp dụng (server đọc lúc khởi động).
 - Save trong Settings WebUI ghi đè hai file trên; `reset` chỉ xoá `inference.json`.
+- Khi khởi động, `run-backend.sh` nạp `cloud-keys.env` vào env của `jarvis serve`
+  (`inference.py env-keys`) — cùng cách app desktop truyền key vào tiến trình con. Không nạp
+  thì key mất sau lần restart vì server chỉ tự nạp `credentials.toml`.
 - Bridge chỉ gọi `127.0.0.1:8000`, bỏ qua `apiUrl` client gửi; yêu cầu
   `Content-Type: application/json`, chặn `Sec-Fetch-Site: cross-site`, từ chối `plugin:*`,
   `run_jarvis_command` và lệnh lạ. Không có shell/file tự do.
@@ -112,8 +115,8 @@ git merge upstream/main   # trên branch làm việc
 ```
 
 - `scripts/quickstart.sh` không bị sửa nên pull/merge không conflict.
-- Tài liệu agent (`AGENTS.md`, `SOUL.md`, ...) ignore ở `.git/info/exclude` (không tự merge
-  vào upstream); `.dev/` và `logs/` ignore, không commit.
+- Tài liệu agent (`AGENTS.md`, `SOUL.md`, ...) commit trên branch fork, không merge vào
+  upstream; `.dev/`, `logs/`, `memory/` ignore ở `.git/info/exclude`, không commit.
 - Nếu upstream đổi câu lệnh inject → `dev.sh render` báo lỗi; sửa `dev.sh` trước khi start.
 
 ## 6. Rollback

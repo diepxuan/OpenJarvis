@@ -15,7 +15,8 @@
 
 ## 2. Trước khi sửa gì
 
-- `git status` phải cho thấy thay đổi dự kiến (file agent ignore ở `.git/info/exclude` không hiện).
+- `git status` phải cho thấy thay đổi dự kiến (`.dev/`, `logs/`, `memory/` ignore ở
+  `.git/info/exclude` không hiện).
 - Đọc `dev.sh` hiện tại và phần quickstart liên quan.
 - Nếu task đụng engine/provider, tunnel, port, hostname → hỏi Sếp trước.
 
@@ -45,8 +46,8 @@ Báo cáo phải nêu: lệnh đã chạy, kết quả, cổng đang nghe, trạ
 
 Repo này là fork `diepxuan/OpenJarvis` (`origin`), upstream là `open-jarvis/OpenJarvis` (`upstream`):
 - Không push/commit thẳng `main` của fork.
-- File agent + `.dev/` + `logs/` ignore ở `.git/info/exclude`; `.dev/`/`logs/` không bao giờ
-  commit, tài liệu agent commit lên branch fork khi Sếp yêu cầu (`git add -f`).
+- `.dev/`, `logs/`, `memory/` ignore ở `.git/info/exclude`, không bao giờ commit; tài liệu
+  agent, `dev.sh`, `scripts/dev-bridge/` commit trên branch fork (`CLAUDE.md` dùng `git add -f`).
 - Task code: tạo branch `feat/<mô tả>` hoặc `fix/<mô tả>`; commit tiếng Việt
   (`feat:`, `fix:`, `docs:`, `chore:`); PR lên `diepxuan/OpenJarvis` `main`.
 - Cập nhật upstream: `git fetch upstream && git merge upstream/main`.

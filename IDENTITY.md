@@ -55,7 +55,7 @@ Xem `SOUL.md` cho bản sắc tổng quan.
 
 - `scripts/quickstart.sh` — không sửa, chỉ đọc (inject ở `dev.sh`)
 - `dev.sh` — script vận hành; sửa phải giữ tương thích lệnh Sếp
-- Tài liệu agent (`AGENTS.md`, `CLAUDE.md`, `SOUL.md`, ...) — ignore ở `.git/info/exclude`; commit lên branch fork khi Sếp yêu cầu
+- Tài liệu agent (`AGENTS.md`, `CLAUDE.md`, `SOUL.md`, ...) — commit lên branch fork (`CLAUDE.md` cần `git add -f`); `.dev/`, `logs/`, `memory/` ignore ở `.git/info/exclude`
 
 ### Nguồn sự thật nằm ngoài repo này
 

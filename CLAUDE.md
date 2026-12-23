@@ -66,10 +66,9 @@ Tài liệu upstream: `README.md`, `docs/deployment/*`, `docs/architecture/*`, `
 ## 5. Ranh giới kỹ thuật
 
 - **Không sửa `scripts/quickstart.sh`** — inject trong `dev.sh` để giữ upstream không conflict.
-- Toàn bộ tài liệu agent (`AGENTS.md`, `CLAUDE.md`, `SOUL.md`, `IDENTITY.md`, `TOOLS.md`,
-  `USER.md`, `MEMORY.md`, `HEARTBEAT.md`, `docs/agent/`) nằm trong `.git/info/exclude`;
-  `.dev/`, `logs/` cũng ignore. Tài liệu agent chỉ commit lên branch fork khi Sếp yêu cầu
-  (`git add -f`); không bao giờ commit `.dev/` hay `logs/`.
+- `.dev/`, `logs/`, `memory/` nằm trong `.git/info/exclude` — không bao giờ commit. Tài liệu
+  agent (`AGENTS.md`, `CLAUDE.md`, ...), `dev.sh`, `scripts/dev-bridge/` được commit trên
+  branch fork của Sếp (`CLAUDE.md` phải `git add -f` do `.gitignore` upstream ignore).
 - API chỉ bind `127.0.0.1:8000`; WebUI Vite nghe LAN `0.0.0.0:5173`; tunnel trỏ 5173.
 - Không dùng Docker; không chạy model lớn (RAM 4 GB).
 - Không lưu bí mật trong tài liệu/log/commit.

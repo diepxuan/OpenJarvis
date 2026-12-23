@@ -59,7 +59,7 @@ Nguyên tắc mạng: **API không mở LAN/public**. Mọi truy cập từ LAN/
 - `scripts/quickstart.sh` là file upstream; sửa sẽ conflict khi `git pull`.
 - `dev.sh render` kiểm **đúng 1 lần khớp** cho từng đoạn thay thế; nếu upstream đổi, script
   dừng và báo cần cập nhật `dev.sh` thay vì chạy bản sai.
-- Mọi file sinh ra nằm trong `.dev/`, đã ignore ở `.git/info/exclude`.
+- Mọi file sinh ra nằm trong `.dev/` (cùng `logs/`, `memory/`), đã ignore ở `.git/info/exclude`.
 
 ## 5. Ràng buộc kỹ thuật
 
