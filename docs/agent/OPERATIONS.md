@@ -108,13 +108,23 @@ Hành vi:
 - Bản vá ở lớp vận hành: `scripts/dev-bridge/pypatch/` (`engine_health.py` +
   `sitecustomize.py`). `run-backend.sh` bật `OPENJARVIS_ENGINE_HEALTH_PATCH=1`, đặt
   `OPENJARVIS_ENGINE_HEALTH_TIMEOUT` (mặc định 10s), `OPENJARVIS_ENGINE_HEALTH_TTL`
-  (mặc định 5s) và thêm thư mục vào `PYTHONPATH`; `sitecustomize` chỉ áp dụng khi tiến trình
-  là `jarvis serve`. `health()` trả giá trị cache ngay và làm mới nền.
+  (mặc định 5s) và thêm thư mục vào `PYTHONPATH`. `sitecustomize` chỉ áp dụng khi tiến trình
+  là `jarvis serve` (bỏ qua các lệnh CLI khác); vì dùng tên `sitecustomize` nên nó thay
+  `/usr/lib/python3.13/sitecustomize.py` của distro cho các tiến trình Python con — chấp
+  nhận được (chỉ là hook apport vô hại) vì tiện nạp tự động.
+- `health()` trả giá trị cache ngay và làm mới nền. Hệ quả: khi gateway vừa chết, phải chờ
+  tối đa xấp xỉ **TTL + timeout** (~15s mặc định) mới thấy `False`; trong lúc đó `/health`
+  vẫn 200. Đây là đánh đổi có chủ đích để `/health` không chặn event loop.
+- Bản vá có lock để nhiều thread gọi lần đầu chỉ probe 1 lần; lỗi khởi tạo thread refresh
+  không làm `health()` ném exception và nhả cờ `running` để lần sau thử lại; giá trị
+  `inf/nan/<=0` của timeout bị bỏ qua (fallback 10s); probe fail được log debug.
 - Không sửa code upstream; tắt bản vá bằng cách bỏ `scripts/dev-bridge/pypatch/`.
 - Test: `PYTHONPATH=scripts/dev-bridge/pypatch .venv/bin/python -m unittest
-  scripts/dev-bridge/pypatch/test_engine_health.py` (4 test).
-- `dev.sh wait_ready`: dùng `systemctl show -p ActiveState` (chấp nhận
-  `active|activating`), vì `systemctl is-active` trả false trong lúc `activating/auto-restart`.
+  scripts/dev-bridge/pypatch/test_engine_health.py` (8 test: cache/TTL, timeout, race khởi
+  tạo, lỗi Thread.start, inf/nan, class không có `__dict__`).
+- `dev.sh`: `service_state`/`service_running` chấp nhận `active|activating` dùng cho cả
+  `wait_ready`, `start`, `status` — `systemctl is-active` trả false trong lúc
+  `activating/auto-restart` nên trước đây báo sai "Service đã dừng"/"inactive".
 
 ## 4. Sự cố thường gặp
 

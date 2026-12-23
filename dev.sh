@@ -87,6 +87,20 @@ service_active() {
   systemctl is-active --quiet "$SERVICE_NAME" 2>/dev/null
 }
 
+# Trạng thái thực của systemd: active | activating | failed | inactive ...
+# `activating/auto-restart` (Restart=on-failure vừa kích hoạt lại) vẫn là
+# "đang chạy", khác `systemctl is-active` (trả false trong lúc đó).
+service_state() {
+  systemctl show "$SERVICE_NAME" -p ActiveState --value 2>/dev/null || true
+}
+
+service_running() {
+  case "$(service_state)" in
+    active|activating) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 service_enabled() {
   systemctl is-enabled --quiet "$SERVICE_NAME" 2>/dev/null
 }
@@ -270,15 +284,12 @@ wait_ready() {
     # `systemctl is-active` trả false trong lúc `activating/auto-restart`, nên
     # không dùng nó ở đây: service đang tự khởi động lại vẫn là "đang chạy".
     # Chỉ báo lỗi khi systemd đã bỏ cuộc (failed/inactive).
-    state="$(systemctl show "$SERVICE_NAME" -p ActiveState --value 2>/dev/null || true)"
-    case "$state" in
-      active|activating) ;;
-      *)
-        err "Service đã dừng trong lúc khởi động (ActiveState=${state:-unknown})."
-        journalctl -u "$SERVICE_NAME" -n 60 --no-pager >&2 || true
-        return 1
-        ;;
-    esac
+    state="$(service_state)"
+    if ! service_running; then
+      err "Service đã dừng trong lúc khởi động (ActiveState=${state:-unknown})."
+      journalctl -u "$SERVICE_NAME" -n 60 --no-pager >&2 || true
+      return 1
+    fi
     if curl -sf "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1 \
        && curl -sf "http://127.0.0.1:${WEB_PORT}/" >/dev/null 2>&1; then
       return 0
@@ -308,7 +319,7 @@ cmd_start() {
   require_root
   render_injected
 
-  if ! service_active; then
+  if ! service_running; then
     if port_listening "$API_PORT" || port_listening "$WEB_PORT"; then
       err "Cổng ${API_PORT}/${WEB_PORT} đang do tiến trình khác chiếm (có thể quickstart chạy tay)."
       err "Dừng tiến trình đó trước khi chạy ./dev.sh start. Đang chiếm:"
@@ -319,7 +330,7 @@ cmd_start() {
 
   write_unit
 
-  if service_active; then
+  if service_running; then
     info "Service đang chạy — restart để áp dụng cấu hình mới..."
     systemctl restart "$SERVICE_NAME"
   else
@@ -371,11 +382,13 @@ cmd_restart() {
 
 cmd_status() {
   info "Service : ${SERVICE_NAME}"
-  if service_active; then
-    ok "  active"
-  else
-    warn "  inactive"
-  fi
+  local state
+  state="$(service_state)"
+  case "$state" in
+    active) ok "  active" ;;
+    activating) ok "  activating (auto-restart)" ;;
+    *) warn "  ${state:-inactive}" ;;
+  esac
   if service_enabled; then
     ok "  enabled"
   else

@@ -181,6 +181,8 @@ Hành vi:
   ~2s mỗi request. Bản vá ở `scripts/dev-bridge/pypatch/` (nạp qua `sitecustomize` +
   `PYTHONPATH` khi `run-backend.sh` chạy `jarvis serve`), timeout 10s + cache 5s + refresh nền.
   `/health` sau vá: ~0.002s (10 request đồng thời ~0.06s; trước: 2.4s/18.6s).
+  Đánh đổi: khi gateway chết, phát hiện trễ tối đa ~TTL+timeout (~15s); `health()` có
+  lock chống race, lỗi Thread.start không raise và nhả cờ running, inf/nan fallback 10s.
 - **`wait_ready` của `dev.sh` không dùng `systemctl is-active`**: trả false trong lúc
   `activating/auto-restart` → báo sai "Service đã dừng"; dùng `systemctl show -p ActiveState`
   và chấp nhận `active|activating`.
