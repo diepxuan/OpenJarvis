@@ -111,7 +111,7 @@ Giải pháp: `dev.sh` gắn bridge vào Vite (không sửa `frontend/`):
 | `scripts/dev-bridge/bridge.mjs` | Danh sách lệnh cố định; gọi API loopback; đọc/ghi file trạng thái |
 | `scripts/dev-bridge/inference.py` | Đọc `inference.json` → `OPENJARVIS_SERVE_ARGS`; `env-keys` nạp `cloud-keys.env`; ghi host vào `config.toml` |
 | `scripts/dev-bridge/run-backend.sh` | Nạp cloud key vào env, chạy `jarvis serve` + args từ `inference.json` |
-| `scripts/dev-bridge/bridge.test.mjs` | 16 test (node --test), thư mục tạm + API giả |
+| `scripts/dev-bridge/bridge.test.mjs` | 26 test (node --test), thư mục tạm + API giả |
 
 Hành vi:
 - Chọn **Ollama**: `inference.json` = `{kind:'ollama',confirmed:true}`; model trống → `qwen3:0.6b`
@@ -159,6 +159,11 @@ Hành vi:
   `caothu159 <caothu159@users.noreply.github.com>`.
 - **`CLAUDE.md` bị upstream `.gitignore` dòng 91 ignore** — khi thêm vào commit phải
   `git add -f CLAUDE.md`.
+- **Bridge sau review (M1-M6/L1-L5)**: gửi Bearer khi `OPENJARVIS_API_KEY` bật; reload cloud key
+  chỉ khi loopback server chứng minh chủ sở hữu (`server.json` + `/proc/<pid>/cmdline`);
+  `/health` 503 -> `phase:'error'`; non-2xx thành lỗi; reset -> `requires_source:true`;
+  `normalizeHost` hạ scheme; `inference.py` chặn config.toml sai shape, chịu UTF-8 hỏng,
+  tôn trọng `OPENJARVIS_CONFIG`.
 - **Key đã lưu trong `cloud-keys.env` phải được nạp vào env của `jarvis serve`**
   (`inference.py env-keys` trong `run-backend.sh`), vì server chỉ tự nạp `credentials.toml`
   (`inject_credentials`); `cloud-keys.env` chỉ đọc lúc chat cloud. App desktop cũng truyền key
