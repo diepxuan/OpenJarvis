@@ -264,14 +264,21 @@ EOF
 }
 
 wait_ready() {
-  local waited=0
+  local waited=0 state
 
   while [ "$waited" -lt "$START_TIMEOUT" ]; do
-    if ! service_active; then
-      err "Service đã dừng trong lúc khởi động."
-      journalctl -u "$SERVICE_NAME" -n 60 --no-pager >&2 || true
-      return 1
-    fi
+    # `systemctl is-active` trả false trong lúc `activating/auto-restart`, nên
+    # không dùng nó ở đây: service đang tự khởi động lại vẫn là "đang chạy".
+    # Chỉ báo lỗi khi systemd đã bỏ cuộc (failed/inactive).
+    state="$(systemctl show "$SERVICE_NAME" -p ActiveState --value 2>/dev/null || true)"
+    case "$state" in
+      active|activating) ;;
+      *)
+        err "Service đã dừng trong lúc khởi động (ActiveState=${state:-unknown})."
+        journalctl -u "$SERVICE_NAME" -n 60 --no-pager >&2 || true
+        return 1
+        ;;
+    esac
     if curl -sf "http://127.0.0.1:${API_PORT}/health" >/dev/null 2>&1 \
        && curl -sf "http://127.0.0.1:${WEB_PORT}/" >/dev/null 2>&1; then
       return 0

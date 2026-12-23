@@ -98,6 +98,24 @@ Hành vi:
   lên → `phase:'starting'`. Bấm "Change inference source" (reset) → `requires_source:true`
   để chooser hiện lại; chọn nguồn xong trở về `requires_source:false`.
 
+### Bản vá engine health (gateway chậm, vd. 9router)
+
+- Upstream `_OpenAICompatibleEngine.health()` gọi `GET /v1/models` với timeout cứng 2s.
+  Với gateway chậm (9router: p50 ~1.9s, max ~2.6s), engine bị coi là chết lúc khởi động
+  ("engine 'lmstudio' is unavailable ... no substitute") và systemd restart vòng lặp.
+- `/health` gọi `engine.health()` đồng bộ trong async handler nên mỗi poll chặn event loop
+  ~2s; 10 request đồng thời mất ~18s.
+- Bản vá ở lớp vận hành: `scripts/dev-bridge/pypatch/` (`engine_health.py` +
+  `sitecustomize.py`). `run-backend.sh` bật `OPENJARVIS_ENGINE_HEALTH_PATCH=1`, đặt
+  `OPENJARVIS_ENGINE_HEALTH_TIMEOUT` (mặc định 10s), `OPENJARVIS_ENGINE_HEALTH_TTL`
+  (mặc định 5s) và thêm thư mục vào `PYTHONPATH`; `sitecustomize` chỉ áp dụng khi tiến trình
+  là `jarvis serve`. `health()` trả giá trị cache ngay và làm mới nền.
+- Không sửa code upstream; tắt bản vá bằng cách bỏ `scripts/dev-bridge/pypatch/`.
+- Test: `PYTHONPATH=scripts/dev-bridge/pypatch .venv/bin/python -m unittest
+  scripts/dev-bridge/pypatch/test_engine_health.py` (4 test).
+- `dev.sh wait_ready`: dùng `systemctl show -p ActiveState` (chấp nhận
+  `active|activating`), vì `systemctl is-active` trả false trong lúc `activating/auto-restart`.
+
 ## 4. Sự cố thường gặp
 
 | Triệu chứng | Nguyên nhân | Cách xử lý |
